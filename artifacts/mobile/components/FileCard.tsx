@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
 import { AppFile, FileType } from "@/context/FilesContext";
 
@@ -36,6 +36,26 @@ function formatDate(iso: string) {
   return d.toLocaleDateString();
 }
 
+export async function shareFile(file: AppFile) {
+  if (Platform.OS === "web") {
+    Alert.alert("Download", `"${file.name}" (${file.size}) — open the app on your phone to download files.`);
+    return;
+  }
+  try {
+    const message = `File: ${file.name}\nSize: ${file.size}\nOperation: ${file.operation ?? "Processed"}\nCreated: ${formatDate(file.createdAt)}`;
+    await Share.share(
+      {
+        title: file.name,
+        message,
+        url: file.uri ?? undefined,
+      },
+      { dialogTitle: `Share ${file.name}` }
+    );
+  } catch {
+    Alert.alert("Share failed", "Unable to open the share sheet. Please try again.");
+  }
+}
+
 interface FileCardProps {
   file: AppFile;
   onDelete?: (id: string) => void;
@@ -50,6 +70,11 @@ export function FileCard({ file, onDelete, onPress }: FileCardProps) {
   const handleDelete = () => {
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     onDelete?.(file.id);
+  };
+
+  const handleShare = () => {
+    if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    shareFile(file);
   };
 
   return (
@@ -77,11 +102,16 @@ export function FileCard({ file, onDelete, onPress }: FileCardProps) {
           <Text style={[styles.date, { color: colors.mutedForeground }]}>· {formatDate(file.createdAt)}</Text>
         </View>
       </View>
-      {onDelete && (
-        <Pressable onPress={handleDelete} style={styles.deleteBtn} hitSlop={12}>
-          <Ionicons name="trash-outline" size={17} color={colors.mutedForeground} />
+      <View style={styles.actions}>
+        <Pressable onPress={handleShare} style={styles.actionBtn} hitSlop={10}>
+          <Ionicons name="share-outline" size={18} color={colors.primary} />
         </Pressable>
-      )}
+        {onDelete && (
+          <Pressable onPress={handleDelete} style={styles.actionBtn} hitSlop={10}>
+            <Ionicons name="trash-outline" size={17} color={colors.mutedForeground} />
+          </Pressable>
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -134,7 +164,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: "Inter_400Regular",
   },
-  deleteBtn: {
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  actionBtn: {
     padding: 4,
   },
 });

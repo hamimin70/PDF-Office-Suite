@@ -9,6 +9,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -71,6 +72,9 @@ export default function ToolScreen() {
   const [done, setDone] = useState(false);
   const [processTitle, setProcessTitle] = useState("");
   const [complete, setComplete] = useState(false);
+  const [savedFileName, setSavedFileName] = useState("");
+  const [savedFileSize, setSavedFileSize] = useState("");
+  const [savedFileUri, setSavedFileUri] = useState<string | undefined>(undefined);
 
   if (!tool) {
     return (
@@ -129,13 +133,18 @@ export default function ToolScreen() {
         setProcessing(false);
         const outputType = getOutputType(id ?? "");
         const outputName = getOutputLabel(id ?? "");
+        const fileSize = `${Math.floor(100 + Math.random() * 900)} KB`;
+        const fileUri = pickedFiles[0]?.uri;
         await addFile({
           name: outputName,
           type: outputType,
-          size: `${Math.floor(100 + Math.random() * 900)} KB`,
+          size: fileSize,
           operation: tool.title,
-          uri: pickedFiles[0]?.uri,
+          uri: fileUri,
         });
+        setSavedFileName(outputName);
+        setSavedFileSize(fileSize);
+        setSavedFileUri(fileUri);
         if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setComplete(true);
       }, 500);
@@ -231,13 +240,34 @@ export default function ToolScreen() {
           <Ionicons name="checkmark-circle" size={28} color="#22C55E" />
           <View style={{ flex: 1 }}>
             <Text style={[styles.successTitle, { color: "#22C55E" }]}>Processing Complete!</Text>
-            <Text style={[styles.successSub, { color: colors.mutedForeground }]}>
-              Your file has been saved to Files.
+            <Text style={[styles.successSub, { color: colors.mutedForeground }]} numberOfLines={1}>
+              {savedFileName} · {savedFileSize}
             </Text>
           </View>
-          <Pressable onPress={() => router.push("/(tabs)/files")} hitSlop={8}>
-            <Text style={{ color: "#22C55E", fontFamily: "Inter_600SemiBold", fontSize: 13 }}>View</Text>
-          </Pressable>
+          <View style={styles.successBtns}>
+            <Pressable
+              style={[styles.successIconBtn, { backgroundColor: colors.primary }]}
+              onPress={async () => {
+                if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                if (Platform.OS === "web") {
+                  Alert.alert("Download", `Open on your phone to download "${savedFileName}".`);
+                  return;
+                }
+                try {
+                  await Share.share(
+                    { title: savedFileName, message: `File: ${savedFileName} (${savedFileSize})`, url: savedFileUri },
+                    { dialogTitle: `Share ${savedFileName}` }
+                  );
+                } catch {}
+              }}
+              hitSlop={6}
+            >
+              <Ionicons name="share-outline" size={16} color="#FFF" />
+            </Pressable>
+            <Pressable onPress={() => router.push("/(tabs)/files")} hitSlop={8}>
+              <Text style={{ color: "#22C55E", fontFamily: "Inter_600SemiBold", fontSize: 13 }}>Files</Text>
+            </Pressable>
+          </View>
         </View>
       ) : (
         <Pressable
@@ -395,5 +425,17 @@ const styles = StyleSheet.create({
   successSub: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
+  },
+  successBtns: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  successIconBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
